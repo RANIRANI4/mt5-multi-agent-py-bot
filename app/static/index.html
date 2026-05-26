@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MT5 Multi-Agent Bot — Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d10;
+    --bg-elev: #11161b;
+    --bg-elev-2: #161c23;
+    --grid: #1f2730;
+    --text: #d7dde4;
+    --muted: #6b7785;
+    --dim: #485361;
+    --accent: #e0c46c;       /* warm amber */
+    --good: #4ade80;
+    --bad: #f87171;
+    --warn: #fbbf24;
+    --paper: #60a5fa;
+    --real: #ef4444;
+    --rule: #232b35;
+    --font-mono: 'JetBrains Mono', 'Space Mono', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 80px 80px;
+    background-position: -1px -1px;
+    background-attachment: fixed;
+    background-color: var(--bg);
+  }
+  /* Subtle vignette */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 0%, rgba(0,0,0,0.55) 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  #root { position: relative; z-index: 1; }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ---- Header ---- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--rule);
+    background: linear-gradient(180deg, var(--bg-elev) 0%, var(--bg) 100%);
+  }
+  .brand {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+  }
+  .brand .dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    background: var(--accent);
+    margin-right: 0.5rem;
+    transform: translateY(-2px);
+  }
+  .crumbs {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+  .mode-badge {
+    margin-left: auto;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .mode-paper { color: var(--paper); border-color: var(--paper); }
+  .mode-real  { color: var(--real); border-color: var(--real); background: rgba(239,68,68,0.06); }
+
+  .controls { display: flex; gap: 0.5rem; }
+  .btn {
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--text);
+    padding: 0.4rem 0.85rem;
+    font-family: inherit;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .btn.primary { border-color: var(--accent); color: var(--accent); }
+
+  /* ---- Layout grid ---- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 1rem;
+    padding: 1rem 1.5rem 4rem;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  .panel {
+    background: var(--bg-elev);
+    border: 1px solid var(--rule);
+    position: relative;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg-elev-2);
+  }
+  .panel-title {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .panel-meta { font-size: 0.7rem; color: var(--dim); }
+  .panel-body { padding: 0.9rem; }
+
+  .col-3 { grid-column: span 3; }
+  .col-4 { grid-column: span 4; }
+  .col-6 { grid-column: span 6; }
+  .col-8 { grid-column: span 8; }
+  .col-12 { grid-column: span 12; }
+  @media (max-width: 1100px) {
+    .col-3, .col-4 { grid-column: span 6; }
+  }
+  @media (max-width: 720px) {
+    .col-3, .col-4, .col-6, .col-8 { grid-column: span 12; }
+  }
+
+  /* ---- Stat cards ---- */
+  .stat .label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+  .stat .value {
+    font-size: 1.6rem;
+    font-weight: 300;
+    color: var(--text);
+    line-height: 1;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+  .stat .sub {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+
+  /* ---- Tables ---- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    font-feature-settings: "tnum" 1, "zero" 1;
+  }
+  th {
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--dim);
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg-elev-2);
+  }
+  td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid rgba(31,39,48,0.5);
+    color: var(--text);
+  }
+  tr:hover td { background: var(--bg-elev-2); }
+  td.num { text-align: right; }
+  td.muted { color: var(--muted); }
+
+  .tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--rule);
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+  }
+  .tag-buy { color: var(--good); border-color: rgba(74,222,128,0.4); }
+  .tag-sell { color: var(--bad); border-color: rgba(248,113,113,0.4); }
+  .tag-paper { color: var(--paper); border-color: rgba(96,165,250,0.4); }
+  .tag-real  { color: var(--real); border-color: rgba(239,68,68,0.4); }
+  .tag-warn { color: var(--warn); border-color: rgba(251,191,36,0.4); }
+
+  /* ---- Live indicator ---- */
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+  .live .pulse {
+    width: 6px; height: 6px;
+    background: var(--good);
+    border-radius: 50%;
+    box-shadow: 0 0 0 0 rgba(74,222,128,0.6);
+    animation: pulse 1.6s infinite;
+  }
+  .live.off .pulse { background: var(--dim); animation: none; box-shadow: none; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(74,222,128,0.6); }
+    70%  { box-shadow: 0 0 0 6px rgba(74,222,128,0); }
+    100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); }
+  }
+
+  /* ---- ASCII rule ---- */
+  .ascii-rule {
+    color: var(--dim);
+    font-size: 0.7rem;
+    margin: 0.3rem 0;
+    user-select: none;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* ---- Empty / loading ---- */
+  .empty {
+    padding: 2rem 0;
+    text-align: center;
+    color: var(--dim);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* ---- Risk severity glyphs ---- */
+  .sev-CRITICAL { color: var(--real); }
+  .sev-ERROR    { color: var(--bad); }
+  .sev-WARNING  { color: var(--warn); }
+  .sev-INFO     { color: var(--muted); }
+
+  /* ---- Footer ---- */
+  footer {
+    text-align: center;
+    color: var(--dim);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 2rem 1rem;
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "react":      "https://esm.sh/react@18.3.1",
+    "react-dom":  "https://esm.sh/react-dom@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
+  }
+}
+</script>
+
+<script type="module">
+import React, { useState, useEffect, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+
+const h = React.createElement;
+const REFRESH_MS = 5000;
+
+// ---- API helpers ----
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!r.ok) throw new Error(`${path} -> ${r.status}`);
+  return r.json();
+}
+
+function fmtNum(v, digits = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  return Number(v).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function fmtPct(v) {
+  if (v === null || v === undefined) return "—";
+  return (v * 100).toFixed(2) + "%";
+}
+function fmtPrice(v) {
+  if (v === null || v === undefined) return "—";
+  const abs = Math.abs(v);
+  const digits = abs >= 1000 ? 2 : abs >= 10 ? 3 : 5;
+  return Number(v).toFixed(digits);
+}
+function timeAgo(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return Math.floor(diff) + "s ago";
+  if (diff < 3600) return Math.floor(diff/60) + "m ago";
+  if (diff < 86400) return Math.floor(diff/3600) + "h ago";
+  return Math.floor(diff/86400) + "d ago";
+}
+
+// ---- Hooks ----
+function usePoll(fn, deps = []) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState(null);
+  const refresh = useCallback(async () => {
+    try { setData(await fn()); setErr(null); }
+    catch (e) { setErr(e.message); }
+  }, deps);
+  useEffect(() => {
+    refresh();
+    const id = setInterval(refresh, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [refresh]);
+  return [data, err, refresh];
+}
+
+// ---- Components ----
+function TopBar({ status, onAction }) {
+  const isReal = status?.mode === "REAL";
+  const running = status?.running;
+  return h("div", { className: "topbar" },
+    h("div", { className: "brand" }, h("span", { className: "dot" }), "MT5 // Multi-Agent Console"),
+    h("div", { className: "crumbs" }, "v0.1.0 — paper trading by default"),
+    h("div", { className: "mode-badge " + (isReal ? "mode-real" : "mode-paper") },
+      isReal ? "● LIVE TRADING" : "○ PAPER"),
+    h("div", { className: "controls" },
+      h("button", {
+        className: "btn primary",
+        disabled: running,
+        onClick: () => onAction("start")
+      }, running ? "Running" : "▷ Start"),
+      h("button", { className: "btn", onClick: () => onAction("pause") }, "‖ Pause"),
+      h("button", { className: "btn", onClick: () => onAction("resume") }, "↻ Resume"),
+      h("button", { className: "btn danger", onClick: () => onAction("stop") }, "■ Stop"),
+    )
+  );
+}
+
+function StatCard({ label, value, sub, kind }) {
+  const cls = kind === "good" ? "pos" : kind === "bad" ? "neg" : "";
+  return h("div", { className: "panel" },
+    h("div", { className: "panel-head" },
+      h("div", { className: "panel-title" }, label),
+    ),
+    h("div", { className: "panel-body stat" },
+      h("div", { className: "value " + cls }, value),
+      sub && h("div", { className: "sub" }, sub)
+    )
+  );
+}
+
+function Section({ title, meta, children, col = 6 }) {
+  return h("div", { className: "panel col-" + col },
+    h("div", { className: "panel-head" },
+      h("div", { className: "panel-title" }, title),
+      meta && h("div", { className: "panel-meta" }, meta)
+    ),
+    h("div", { className: "panel-body" }, children)
+  );
+}
+
+function PositionsTable({ rows, onClose }) {
+  if (!rows || rows.length === 0) return h("div", { className: "empty" }, "— no open positions —");
+  return h("table", null,
+    h("thead", null, h("tr", null,
+      ["Ticket", "Symbol", "Side", "Lot", "Entry", "SL", "TP", "Now", "PnL", ""].map(
+        (k, i) => h("th", { key: i, className: i >= 3 ? "num" : "" }, k))
+    )),
+    h("tbody", null, rows.map(p => h("tr", { key: p.ticket },
+      h("td", { className: "muted" }, p.ticket.slice(0, 14)),
+      h("td", null, p.symbol),
+      h("td", null, h("span", { className: "tag " + (p.direction === "BUY" ? "tag-buy" : "tag-sell") }, p.direction)),
+      h("td", { className: "num" }, fmtNum(p.lot_size, 2)),
+      h("td", { className: "num" }, fmtPrice(p.entry_price)),
+      h("td", { className: "num" }, fmtPrice(p.stop_loss)),
+      h("td", { className: "num" }, fmtPrice(p.take_profit)),
+      h("td", { className: "num" }, fmtPrice(p.current_price)),
+      h("td", { className: "num " + (p.pnl >= 0 ? "pos" : "neg") }, fmtNum(p.pnl)),
+      h("td", null, h("button", { className: "btn", onClick: () => onClose(p.ticket) }, "× close"))
+    )))
+  );
+}
+
+function TradesTable({ rows }) {
+  if (!rows || rows.length === 0) return h("div", { className: "empty" }, "— no trades yet —");
+  return h("table", null,
+    h("thead", null, h("tr", null,
+      ["When", "Mode", "Symbol", "Side", "Lot", "Entry", "Exit", "PnL", "Strategy", "Status"].map(
+        (k, i) => h("th", { key: i, className: ([4,5,6,7].includes(i) ? "num" : "") }, k))
+    )),
+    h("tbody", null, rows.map(t => h("tr", { key: t.id },
+      h("td", { className: "muted" }, timeAgo(t.opened_at)),
+      h("td", null, h("span", { className: "tag " + (t.mode === "REAL" ? "tag-real" : "tag-paper") }, t.mode)),
+      h("td", null, t.symbol),
+      h("td", null, h("span", { className: "tag " + (t.direction === "BUY" ? "tag-buy" : "tag-sell") }, t.direction)),
+      h("td", { className: "num" }, fmtNum(t.lot_size, 2)),
+      h("td", { className: "num" }, fmtPrice(t.entry_price)),
+      h("td", { className: "num" }, t.exit_price ? fmtPrice(t.exit_price) : "—"),
+      h("td", { className: "num " + (t.pnl > 0 ? "pos" : t.pnl < 0 ? "neg" : "") }, t.pnl !== null ? fmtNum(t.pnl) : "—"),
+      h("td", { className: "muted" }, t.strategy_name),
+      h("td", { className: "muted" }, t.status)
+    )))
+  );
+}
+
+function SignalsTable({ rows }) {
+  if (!rows || rows.length === 0) return h("div", { className: "empty" }, "— no signals generated —");
+  return h("table", null,
+    h("thead", null, h("tr", null,
+      ["When", "Symbol", "Side", "Strategy", "Entry", "SL", "TP", "RR", "Conf", "Status"].map(
+        (k, i) => h("th", { key: i, className: ([4,5,6,7,8].includes(i) ? "num" : "") }, k))
+    )),
+    h("tbody", null, rows.slice(0, 20).map(s => h("tr", { key: s.id },
+      h("td", { className: "muted" }, timeAgo(s.created_at)),
+      h("td", null, s.symbol),
+      h("td", null, h("span", { className: "tag " + (s.direction === "BUY" ? "tag-buy" : "tag-sell") }, s.direction)),
+      h("td", { className: "muted" }, s.strategy_name),
+      h("td", { className: "num" }, fmtPrice(s.entry_price)),
+      h("td", { className: "num" }, fmtPrice(s.stop_loss)),
+      h("td", { className: "num" }, fmtPrice(s.take_profit)),
+      h("td", { className: "num" }, fmtNum(s.rr_ratio, 2)),
+      h("td", { className: "num" }, fmtNum(s.confidence, 2)),
+      h("td", { className: "muted" }, s.status.startsWith("REJECTED") ? h("span", { className: "tag tag-warn" }, "rejected") : s.status)
+    )))
+  );
+}
+
+function RiskTable({ rows }) {
+  if (!rows || rows.length === 0) return h("div", { className: "empty" }, "— no risk events —");
+  return h("table", null,
+    h("thead", null, h("tr", null,
+      ["When", "Severity", "Symbol", "Reason"].map(k => h("th", { key: k }, k))
+    )),
+    h("tbody", null, rows.slice(0, 15).map(r => h("tr", { key: r.id },
+      h("td", { className: "muted" }, timeAgo(r.created_at)),
+      h("td", null, h("span", { className: "sev-" + r.severity }, r.severity)),
+      h("td", null, r.symbol || "—"),
+      h("td", { className: "muted" }, r.reason)
+    )))
+  );
+}
+
+function App() {
+  const [status]   = usePoll(() => api("/bot/status"));
+  const [acc]      = usePoll(() => api("/account"));
+  const [pos, , refreshPos]   = usePoll(() => api("/positions"));
+  const [trades]   = usePoll(() => api("/trades?limit=50"));
+  const [signals]  = usePoll(() => api("/signals?limit=50"));
+  const [risk]     = usePoll(() => api("/risk?limit=30"));
+  const [perfDay]  = usePoll(() => api("/performance/daily"));
+  const [health]   = usePoll(() => api("/health"));
+
+  const handleAction = async (action) => {
+    await api("/bot/" + action, { method: "POST" });
+  };
+  const closePos = async (ticket) => {
+    if (!confirm("Close position " + ticket + " ?")) return;
+    await api("/positions/" + ticket + "/close", { method: "POST" });
+    refreshPos();
+  };
+
+  const balance = acc?.balance ?? 0;
+  const dayPnl = perfDay?.pnl ?? 0;
+  const dayPnlPct = balance ? dayPnl / balance : 0;
+  const wr = perfDay?.winrate ?? 0;
+
+  const liveCls = status?.running ? "live" : "live off";
+  const cycleMeta = h("span", { className: liveCls },
+    h("span", { className: "pulse" }),
+    status?.running ? "live" : "halted"
+  );
+
+  return h(React.Fragment, null,
+    h(TopBar, { status, onAction: handleAction }),
+
+    h("div", { className: "grid" },
+
+      // top row stats
+      h("div", { className: "col-3" }, h(StatCard, {
+        label: "Equity",
+        value: fmtNum(acc?.equity, 2) + (acc?.currency ? " " + acc.currency : ""),
+        sub: "Balance " + fmtNum(balance, 2),
+      })),
+      h("div", { className: "col-3" }, h(StatCard, {
+        label: "Day PnL",
+        value: (dayPnl >= 0 ? "+" : "") + fmtNum(dayPnl, 2),
+        sub: fmtPct(dayPnlPct),
+        kind: dayPnl >= 0 ? "good" : "bad",
+      })),
+      h("div", { className: "col-3" }, h(StatCard, {
+        label: "Winrate (today)",
+        value: fmtPct(wr),
+        sub: (perfDay?.wins || 0) + "W / " + (perfDay?.losses || 0) + "L",
+      })),
+      h("div", { className: "col-3" }, h(StatCard, {
+        label: "Profit factor",
+        value: fmtNum(perfDay?.profit_factor, 2),
+        sub: "Expectancy " + fmtNum(perfDay?.expectancy, 2),
+      })),
+
+      // open positions
+      h(Section, { title: "Open positions", meta: cycleMeta, col: 12 },
+        h(PositionsTable, { rows: pos, onClose: closePos })),
+
+      // signals + risk
+      h(Section, { title: "Recent signals", meta: signals ? signals.length + " total" : "", col: 8 },
+        h(SignalsTable, { rows: signals })),
+      h(Section, { title: "Risk events", meta: health?.mock_mode ? "mock data" : "live data", col: 4 },
+        h(RiskTable, { rows: risk })),
+
+      // trades
+      h(Section, { title: "Trade history", col: 12 },
+        h(TradesTable, { rows: trades })),
+    ),
+
+    h("footer", null,
+      "MT5 Multi-Agent Bot · paper-by-default · ", new Date().toISOString().slice(0, 19), "Z"
+    )
+  );
+}
+
+const root = createRoot(document.getElementById("root"));
+root.render(h(App));
+</script>
+</body>
+</html>

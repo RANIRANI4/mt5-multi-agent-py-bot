@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Strip the MetaTrader5 line which is Windows-only
+          grep -v "MetaTrader5" requirements.txt > req-ci.txt
+          pip install -r req-ci.txt
+
+      - name: Run pytest
+        env:
+          DATABASE_URL: sqlite:///./ci.db
+          USE_MT5_MOCK: "true"
+          REAL_TRADING_ENABLED: "false"
+          CONFIRM_REAL_TRADING: "false"
+          MT5_ACCOUNT_MODE: demo
+        run: pytest app/tests -v
